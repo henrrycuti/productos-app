@@ -28,7 +28,7 @@
                             @elseif($producto->stock > 5)
                                 <span class="badge">{{ $producto->stock }}</span>
                             @else
-                                <span class="badge badge-warn">{{ $producto->stock }} ⚠</span>
+                                <span class="badge badge-warn">{{ $producto->stock }} </span>
                             @endif
                         </td>
                         <td>

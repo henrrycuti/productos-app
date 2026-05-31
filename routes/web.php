@@ -9,10 +9,8 @@ use App\Models\Categoria;
 use App\Models\Producto;
  
 // ──────────────────────────────────────────────────────────────────────
-// RUTAS PÚBLICAS (no requieren sesión iniciada)
+// RUTAS PÚBLICAS
 // ──────────────────────────────────────────────────────────────────────
- 
-// Página de inicio – muestra estadísticas generales
 Route::get('/', function () {
     return view('home', [
         'totalCategorias' => Categoria::count(),
@@ -20,37 +18,59 @@ Route::get('/', function () {
     ]);
 })->name('home');
  
-// Login: mostrar formulario
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
- 
-// Login: procesar formulario (POST)
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
- 
-// Logout
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
  
 // ──────────────────────────────────────────────────────────────────────
-// RUTAS PROTEGIDAS (requieren sesión activa – middleware auth)
+// RUTAS PROTEGIDAS (Middleware Auth)
 // ──────────────────────────────────────────────────────────────────────
 Route::middleware('auth')->group(function () {
  
-    // Categorías
     Route::get('/categorias', [CategoriaController::class, 'index'])->name('categorias.index');
- 
-    // Productos
     Route::get('/productos', [ProductoController::class, 'index'])->name('productos.index');
-
-    // Galeria de productos (vista en tarjetas con foto)
     Route::get('/galeria', [ProductoController::class, 'galeria'])->name('productos.galeria');
-    
-    // Detalle de un producto especifico
     Route::get('/productos/{id}', [ProductoController::class, 'show'])->name('productos.show');
-    
-    // Rutas del carrito (se agregan en el Paso 6)
+     
+    // Rutas del Carrito
     Route::get('/carrito',                 [CarritoController::class, 'index'])->name('carrito.index');
     Route::post('/carrito/agregar/{id}',   [CarritoController::class, 'agregar'])->name('carrito.agregar');
     Route::post('/carrito/quitar/{id}',    [CarritoController::class, 'quitar'])->name('carrito.quitar');
     Route::post('/carrito/vaciar',         [CarritoController::class, 'vaciar'])->name('carrito.vaciar');
+ 
+    // ── [RETO FINAL MODIFICADO]: CONFIRMACIÓN Y DESCUENTO DE STOCK REAL ──
+    Route::get('/carrito/confirmacion', function () {
+        // Tu sesión guarda los datos de esta forma: [ id_producto => cantidad ]
+        $carrito = session()->get('carrito', []);
 
+        foreach ($carrito as $idProducto => $cantidad) {
+            if ($idProducto) {
+                // Buscamos el producto utilizando el ID (que es la clave del arreglo)
+                $productoModel = Producto::find($idProducto);
+                
+                // Fallback manual en caso de que no encuentre por clave primaria estándar
+                if (!$productoModel) {
+                    $productoModel = Producto::where('id_producto', $idProducto)->first();
+                }
+
+                if ($productoModel) {
+                    // Restamos la cantidad comprada directamente del stock actual
+                    $nuevoStock = $productoModel->stock - $cantidad;
+                    
+                    // Aseguramos que el stock no baje de 0
+                    $productoModel->stock = $nuevoStock < 0 ? 0 : $nuevoStock;
+                    
+                    // Guardamos la actualización directamente en la Base de Datos
+                    $productoModel->save();
+                }
+            }
+        }
+
+        // Una vez actualizado el stock real de todos los productos, vaciamos el carrito
+        session()->forget('carrito'); 
+        
+        // Retornamos la vista del reto 4
+        return view('carrito.confirmacion');
+    })->name('carrito.confirmacion');
  
 });
